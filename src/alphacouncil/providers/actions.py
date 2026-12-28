@@ -309,3 +309,39 @@ def load_splits_file(
         events.append(event)
 
     return events
+
+
+def parse_split_page(payload: dict, ticker: str, session: Session, collected_at: datetime,
+                     ref: str, observations: dict[str, datetime]) -> list[SplitEvent]:
+    """Require evidence for every effective split. Process dates are not publication times."""
+    groups = payload.get("corporate_actions")
+    if not isinstance(groups, dict):
+        _raise_data_error("Missing corporate_actions")
+    if any(rows for key, rows in groups.items() if key not in {"forward_splits", "reverse_splits"}):
+        _raise_data_error("Unexpected action type")
+    events = []
+    for kind in ("forward_splits", "reverse_splits"):
+        rows = groups.get(kind, [])
+        if not isinstance(rows, list):
+            _raise_data_error("Invalid split group")
+        for row in rows:
+            if not isinstance(row, dict) or row.get("symbol") != ticker:
+                _raise_data_error("Split ticker mismatch")
+            day = _parse_iso_date(row.get("ex_date"), "split.ex_date")
+            if day > session.session_date:
+                continue
+            event_id = row.get("id")
+            if not isinstance(event_id, str) or not event_id:
+                _raise_data_error("Missing corporate action ID")
+            stamp = row.get("available_at") or observations.get(event_id) or collected_at
+            available = _parse_iso_datetime(stamp, "split.available_at")
+            if not is_available(available, collected_at, session):
+                _raise_data_error("Split not verified by cutoff")
+            event = SplitEvent(day, row.get("new_rate"), row.get("old_rate"), Source(
+                provider="alpaca_actions", ref=_sanitize_ref(ref + "&" + urlencode({"id": event_id})),
+                available_at=available, collected_at=collected_at))
+            factor = _validate_split_event(event)
+            if (kind == "forward_splits" and factor <= 1) or (kind == "reverse_splits" and factor >= 1):
+                _raise_data_error("Inconsistent split direction")
+            events.append(event)
+    return events

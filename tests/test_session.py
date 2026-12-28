@@ -134,12 +134,20 @@ class ResolveSessionTests(unittest.TestCase):
             )
         self.assertEqual(ctx.exception.code, "INVALID_DATETIME")
 
+    def test_2027_through_2029_holidays_and_early_closes(self):
+        calendar = default_us_calendar()
+        self.assertEqual(calendar.close_utc(date(2027, 1, 4)).hour, 21)
+        self.assertEqual(calendar.close_utc(date(2027, 11, 26)).hour, 18)
+        self.assertEqual(calendar.previous_or_same(date(2028, 7, 4)), date(2028, 7, 3))
+        self.assertEqual(calendar.close_utc(date(2028, 7, 3)).hour, 17)
+        self.assertEqual(calendar.close_utc(date(2029, 12, 24)).hour, 18)
+
     def test_out_of_range_calendar_date_raises_calendar_unavailable(self):
-        for out_of_range in (date(2024, 12, 31), date(2027, 1, 4)):
+        for out_of_range in (date(2024, 12, 31), date(2030, 1, 4)):
             with self.subTest(as_of=out_of_range), self.assertRaises(SessionError) as ctx:
                 resolve_session(
                     as_of=out_of_range,
-                    now_utc=datetime(2027, 1, 5, 0, 0, 0, tzinfo=UTC),
+                    now_utc=datetime(2030, 1, 5, 0, 0, 0, tzinfo=UTC),
                     calendar=self.calendar,
                 )
             self.assertEqual(ctx.exception.code, "CALENDAR_UNAVAILABLE")

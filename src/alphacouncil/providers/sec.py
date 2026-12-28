@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timezone
 from email.utils import parsedate_to_datetime
 from math import isfinite
@@ -16,7 +16,8 @@ import httpx
 
 from ..contracts import Source
 from ..metrics import annual_metrics
-from ..session import Session, is_available
+from ..session import NEW_YORK_TZ, Session, is_available
+from .actions import SplitEvent
 
 ALLOWED_SEC_HOSTS: frozenset[str] = frozenset({"data.sec.gov", "www.sec.gov"})
 COMPANY_TICKERS_URL = "https://www.sec.gov/files/company_tickers.json"
@@ -64,6 +65,10 @@ class AnnualFundamentals:
     sources: dict[str, Source]
     missing_reasons: dict[str, str]
     accession_numbers: list[str]
+    basis_checked: bool = False
+    applied_splits: tuple[SplitEvent, ...] = ()
+    reported_eps: float | None = None
+    reported_shares: float | None = None
 
     def to_annual_metrics(self, close: float | None) -> dict[str, float | None]:
         """Compute PER, PBR, and revenue YoY using the deterministic metrics module."""
@@ -454,7 +459,7 @@ def _resolve_available_at(
         if acceptance_dt is not None:
             return max(observed_dt, acceptance_dt)
         return observed_dt
-    return acceptance_dt
+    return None  # acceptance is not evidence of dissemination
 
 
 def _collect_eligible_filings(
@@ -472,6 +477,7 @@ def _collect_eligible_filings(
         if not isinstance(accns, Sequence) or not isinstance(forms, Sequence):
             continue
         acceptances = batch.get("acceptanceDateTime")
+        published = batch.get("disseminationDateTime")
         report_dates = batch.get("reportDate")
         filing_dates = batch.get("filingDate")
 
@@ -495,7 +501,10 @@ def _collect_eligible_filings(
                 if isinstance(acceptances, Sequence) and idx < len(acceptances)
                 else None
             )
-            available_at = _resolve_available_at(accn, acceptance_raw, observed_at_by_accn)
+            observations = observed_at_by_accn
+            if isinstance(published, list) and idx < len(published) and published[idx]:
+                observations = {accn: published[idx]}
+            available_at = _resolve_available_at(accn, acceptance_raw, observations)
             if not is_available(available_at, collected_at, session):
                 continue
             assert available_at is not None
@@ -873,3 +882,24 @@ def extract_annual_fundamentals(
         missing_reasons=missing_reasons,
         accession_numbers=accession_numbers,
     )
+
+
+def align_share_basis(facts: AnnualFundamentals,
+                      splits: Sequence[SplitEvent] | None) -> AnnualFundamentals:
+    """Only adjust events unequivocally later than all applicable filing versions."""
+    if not facts.fiscal_end:
+        return facts
+    events = tuple(e for e in splits or () if e.ex_date > facts.fiscal_end)
+    latest = max(s.available_at.astimezone(NEW_YORK_TZ).date() for s in facts.sources.values())
+    if splits is None or any(e.ex_date <= latest for e in events):
+        reason = "Unverified split history or ambiguous filing share basis"
+        return replace(facts, eps=None, shares=None,
+                       missing_reasons={**facts.missing_reasons, "eps": reason, "shares": reason})
+    eps, shares = facts.eps, facts.shares
+    for event in events:
+        if eps is not None:
+            eps /= event.factor
+        if shares is not None:
+            shares *= event.factor
+    return replace(facts, eps=eps, shares=shares, applied_splits=events, basis_checked=True,
+                   reported_eps=facts.eps, reported_shares=facts.shares)

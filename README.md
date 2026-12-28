@@ -1,8 +1,8 @@
 # AlphaCouncil
 
-**미국 주식 한 종목을 입력해 판단의 근거와 반론, 다시 확인할 신호를 추적하는 로컬 리서치 도구**의 기획서와 개발 시작 예제다. 한국 주식은 미국 버전의 검증이 끝난 뒤 확장한다.
+**미국 주식 한 종목을 입력해 판단의 근거와 반론, 다시 확인할 신호를 추적하는 로컬 리서치 도구**다. 한국 주식은 미국 버전의 검증이 끝난 뒤 확장한다.
 
-**[기획서 읽기](PRD-AlphaCouncil.md)**　·　**[가상 종목 보고서 보기](examples/report.md)**　·　**[첫 이슈 AC-01 시작하기](docs/backlog.md#ac-01)**
+**[기획서 읽기](PRD-AlphaCouncil.md)**　·　**[가상 종목 보고서 보기](examples/report.md)**　·　**[검증 진행 상황](docs/backlog.md)**
 
 | 알고 싶은 것 | 문서와 파일 |
 | --- | --- |
@@ -15,9 +15,10 @@
 
 ## 지금 실행하기
 
-Windows PowerShell에서 이 파일이 있는 폴더를 연다. Python 3.13과 [uv](https://docs.astral.sh/uv/)로 검증했다. 첫 패키지 설치에는 네트워크가 필요할 수 있다. 설치 후 예제는 API 키와 Ollama 없이 실행된다.
+Windows PowerShell에서 이 파일이 있는 폴더를 연다. Python 3.13과 [uv](https://docs.astral.sh/uv/)로 검증했다. WSL에서는 환경 변수 설정을 생략해 기본 `.venv`를 사용한다. 두 환경의 가상환경을 공유하지 않는다. 첫 패키지 설치에는 네트워크가 필요할 수 있다. 설치 후 예제는 API 키와 Ollama 없이 실행된다.
 
 ```powershell
+$env:UV_PROJECT_ENVIRONMENT = ".venv-win"
 uv sync --frozen --python 3.13
 uv run --frozen python demo.py
 uv run --frozen python -m unittest discover -s tests -v
@@ -45,10 +46,42 @@ uv run --frozen python demo.py --history
 
 `uv run --frozen python demo.py --show 실행ID`에서 마지막 인수를 이력에 표시된 실제 ID로 바꾸면 과거 보고서와 저장된 상태를 대조해 출력한다. 이력은 `runs/audit.db`에, 진행 중 체크포인트는 `runs/checkpoints.db`에 기록한다.
 
-## 현재 구현의 범위
+## 로컬 모델 시험
 
-- **실제로 동작한다**　[지표 계산](src/alphacouncil/metrics.py), JSON·근거·발언 순서 검증, 분석가 재시도, [LangGraph 흐름](src/alphacouncil/pipeline.py), [Markdown 렌더링](src/alphacouncil/report.py), SQLite 저장과 조회. 계산 11건, 계약 13건, 흐름 4건으로 총 28건을 검사한다.
-- **준비한 값이다**　[가상 종목과 역할별 응답](src/alphacouncil/fixture.py), 점수와 경보다. 합성 입력을 바꿔도 고정된 문장이 시장 상황에 맞춰 달라지지 않는다. 실제 가격이나 다른 종목에 사용하지 않는다.
-- **앞으로 구현한다**　미국 시장 수집기, 실제 Ollama 추론, 역할 파일 로딩, 의미와 수식의 추가 대조, 강제 종료 후 재개, 검토 대기. `.env.example`은 설계안이며 현재 예제에 키를 입력할 필요가 없다. 자동 주문 기능은 없다.
+Windows에서 Ollama가 실행 중이면 아래 명령으로 가상 종목 DEMO에 실제 모델을 호출한다. 시장 API 키는 필요 없다. `demo.py`와 Vercel 웹 데모는 고정 응답을 사용한다.
 
-첫 작업은 [거래 세션과 공개 시각 검사](docs/backlog.md#ac-01)다. 예제의 계약을 유지한 채 자료 수집과 추론을 한 계층씩 교체한다.
+```powershell
+ollama pull qwen2.5:7b
+uv run --frozen python tools/benchmark_local.py --model-profile fast
+ollama pull qwen3:8b
+ollama pull qwen2.5:14b
+uv run --frozen python tools/benchmark_local.py --model-profile balanced
+```
+
+| 프로필 | 독립 분석 및 토론 | 최종 검토 | 라운드 | 정상 / 최대 호출 | 요청 제한 |
+| --- | --- | --- | --- | --- | --- |
+| fast | qwen2.5:7b | 같은 모델 | 1 | 7 / 14 | 120초 |
+| balanced | qwen3:8b | qwen2.5:14b | 2 | 9 / 27 | 180초 |
+| deep | qwen3:8b | gpt-oss:20b | 2 | 9 / 27 | 300초 |
+
+- [프로필](configs)에서 컨텍스트 기본값을 8192로 정했다. Qwen3는 추론 모드를 끄고 GPT-OSS는 low로 요청한다. deep에는 `ollama pull gpt-oss:20b`가 별도로 필요하다.
+- `--single-model qwen3:8b` 등으로 한 모델을 모든 역할에 적용해 비교한다. 동일한 프로필을 지정해야 호출 수와 제한이 같다. 결과는 `runs/benchmarks/`의 JSON과 Markdown에 남는다. 메모리 감소량은 전체 시스템의 가용량 변화다. 개별 모델의 최대 사용량과 다를 수 있다.
+- 로컬 프로필은 한 번에 하나씩 실행한다. 처음 적재할 때 모델 파일 크기에 기본 2048MiB 여유를 더해 검사한다. 실제 필요량은 컨텍스트와 실행 환경에 따라 달라진다. 이번 실행에서 적재한 모델만 전환 및 종료 시 해제한다. 다른 모델이 실행 중이면 `OTHER_MODEL_ACTIVE`로 중단한다. `ollama ps`에서 확인한다.
+- 모델을 지정하지 않은 기존 분석 명령은 호환 API와 기존 모델 선택 규칙을 유지한다. 역할별 `roles.toml` 설정, 환경 변수 `ALPHACOUNCIL_MODEL`, 기본 모델 `qwen2.5:14b` 순으로 적용한다. `--model-profile`을 지정하면 해당 프로필이 모델과 출력 상한을 결정한다.
+
+## 미국 종목 분석
+
+Alpaca 자격 증명과 SEC 연락처를 현재 프로세스의 환경 변수로 설정한다. [설정 예시](.env.example)를 참고한다. .env 파일을 자동으로 읽지 않는다.
+
+```powershell
+$env:ALPHACOUNCIL_OBSERVATIONS = "data/raw/NVDA-observations.json"
+uv run --frozen python -m src.alphacouncil.cli analyze NVDA --as-of 2026-11-27 --model-profile fast
+uv run --frozen python -m src.alphacouncil.cli history --ticker NVDA
+uv run --frozen python -m src.alphacouncil.cli replay 실행ID --verify
+```
+
+실제 기록이 있으면 위 경로를 해당 파일로 바꾼다. 기록이 없으면 첫 줄을 생략한다. 기준 시각 이전 공개 여부를 입증할 수 없는 시세와 공시는 제외한다. 일반적인 사후 조회만으로는 필수 근거가 부족해 **판정 보류**가 될 수 있다. [관측 파일과 검증 규칙](docs/data.md#observations)을 먼저 확인한다. 거래 달력은 2025~2029년 미국 주식 정규장 범위다.
+
+재생 검증은 저장된 계산 입력으로 지표를 다시 계산하고 당시 상태와 보고서를 대조한다. 계산 입력이 없는 과거 실데이터 이력은 `VERIFICATION_UNAVAILABLE`을 표시한다. `show`로 기존 결과를 읽을 수 있다. 합성 예제는 저장된 상태와 보고서만 대조한다.
+
+실계정 독립 대조, 다중 역할 비교 시험과 실사용 품질 평가는 [출시 검사표](docs/backlog.md)에 남아 있다. 자동 주문 기능은 없다.

@@ -44,6 +44,8 @@ def _make_submissions(entries: list[dict[str, str | None]], files: list[dict] | 
     for entry in entries:
         recent["accessionNumber"].append(entry.get("accessionNumber"))
         recent["acceptanceDateTime"].append(entry.get("acceptanceDateTime"))
+        # Synthetic archive supplies separate publication evidence.
+        recent.setdefault("disseminationDateTime", []).append(entry.get("acceptanceDateTime"))
         recent["filingDate"].append(entry.get("filingDate"))
         recent["reportDate"].append(entry.get("reportDate"))
         recent["form"].append(entry.get("form"))
@@ -651,6 +653,7 @@ class TestSecClientAndSecurity(unittest.TestCase):
         historical_batch = {
             "accessionNumber": [accn],
             "acceptanceDateTime": ["2026-02-26T21:15:00.000Z"],
+            "disseminationDateTime": ["2026-02-26T21:17:00.000Z"],
             "filingDate": ["2026-02-26"],
             "reportDate": ["2026-01-25"],
             "form": ["10-K"],

@@ -167,6 +167,7 @@ def _make_sec_payloads_with_post_cutoff_amendment(
                 "reportDate": ["2026-01-25", "2026-01-25"],
                 "filingDate": ["2026-02-26", "2026-11-27"],
                 "acceptanceDateTime": [base_available, amend_available],
+                "disseminationDateTime": [base_available, amend_available],
             }
         }
     }
@@ -704,7 +705,7 @@ class AcceptanceTests(unittest.TestCase):
                 1,
             )
 
-    def test_t12_tampered_snapshot_fact_blocks_publication(self) -> None:
+    def test_t12_recalculation_rejects_tampered_snapshot_fact(self) -> None:
         """T12: Tampering with a computed Fact.value after freezing inputs raises ValueError."""
         calendar = default_us_calendar()
         now_utc = datetime(2026, 11, 27, 18, 5, 0, tzinfo=timezone.utc)

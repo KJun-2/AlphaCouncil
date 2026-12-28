@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from contextlib import nullcontext
 import time as time_mod
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
@@ -15,7 +16,7 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 import httpx
 
 from src.alphacouncil.contracts import Source
-from src.alphacouncil.providers.actions import SplitEvent, normalize_closes_for_splits
+from src.alphacouncil.providers.actions import SplitEvent, normalize_closes_for_splits, parse_split_page
 from src.alphacouncil.session import (
     NEW_YORK_TZ,
     Session,
@@ -25,6 +26,7 @@ from src.alphacouncil.session import (
 )
 
 ALPACA_BARS_URL = "https://data.alpaca.markets/v2/stocks/bars"
+ACTIONS_URL = "https://data.alpaca.markets/v1/corporate-actions"
 ALLOWED_ALPACA_HOST = "data.alpaca.markets"
 ALLOWED_ALPACA_PATH = "/v2/stocks/bars"
 DEFAULT_MAX_SESSIONS = 64
@@ -76,6 +78,8 @@ class PriceSeries:
     session_dates: list[date]
     sources: dict[str, Source]
     missing_reason: str | None = None
+    raw_bars: tuple[DailyBar, ...] = ()
+    splits: tuple[SplitEvent, ...] = ()
 
 
 def sanitize_ref(ref: str) -> str:
@@ -231,15 +235,21 @@ def build_price_series(
             )
 
     grouped: dict[date, list[DailyBar]] = {}
+    invalid_dates: dict[date, str] = {}
     for bar in bars:
         if bar.session_date > session.session_date:
             continue
-        if not is_available(bar.available_at, bar.collected_at, session):
+        try:
+            earliest = calendar.close_utc(bar.session_date)
+        except SessionError:
+            continue
+        if (not is_available(bar.available_at, bar.collected_at, session)
+                or bar.available_at < earliest or bar.available_at > collected_utc):
+            invalid_dates[bar.session_date] = "No verified close version available by cutoff"
             continue
         grouped.setdefault(bar.session_date, []).append(bar)
 
     valid_by_date: dict[date, DailyBar] = {}
-    invalid_dates: dict[date, str] = {}
 
     for bar_date, day_bars in grouped.items():
         if any(not _is_valid_close(b.close) for b in day_bars):
@@ -349,6 +359,8 @@ def build_price_series(
         session_dates=session_dates,
         sources=sources,
         missing_reason=missing_reason,
+        raw_bars=tuple(contiguous_bars),
+        splits=tuple(split_by_id[sid] for sid in applied_split_ids),
     )
 
 
@@ -377,9 +389,13 @@ def _alpaca_bar_to_daily_bar(
     bar_ts = _parse_iso_datetime(timestamp_raw, "bar.t")
     bar_date = bar_ts.astimezone(NEW_YORK_TZ).date()
 
-    # Do not use bar start timestamp as available_at; use official session close UTC.
+    # A session close is a lower bound, never a version publication timestamp.
     try:
-        available_at = calendar.close_utc(bar_date)
+        close_at = calendar.close_utc(bar_date)
+        stamp = raw_bar.get("available_at") or raw_bar.get("updated_at")
+        available_at = _parse_iso_datetime(stamp, "bar.available_at") if stamp else collected_at
+        if available_at < close_at:
+            return None
     except SessionError:
         return None
 
@@ -413,7 +429,9 @@ class AlpacaPriceClient:
         sleep_fn: Callable[[float], None] = time_mod.sleep,
         timeout_seconds: float = 10.0,
         max_retries: int = MAX_RETRIES,
+        observed_bars: dict[str, tuple[float, datetime]] | None = None,
     ) -> None:
+        self.observed_bars = observed_bars or {}
         self._url = _validate_alpaca_url(base_url)
         self.feed: AlpacaFeedType = _validate_alpaca_feed(feed, allow_sip=allow_sip)
         self._api_key = api_key
@@ -428,6 +446,7 @@ class AlpacaPriceClient:
         client: httpx.Client,
         params: dict[str, str],
         headers: dict[str, str],
+        *, actions: bool = False,
     ) -> dict[str, Any]:
         attempts = self._max_retries + 1
         last_error: PriceProviderError | None = None
@@ -435,7 +454,7 @@ class AlpacaPriceClient:
         for attempt in range(attempts):
             try:
                 response = client.get(
-                    self._url,
+                    ACTIONS_URL if actions else self._url,
                     params=params,
                     headers=headers,
                     timeout=self._timeout_seconds,
@@ -510,6 +529,30 @@ class AlpacaPriceClient:
         assert last_error is not None
         raise last_error
 
+    def fetch_splits(self, ticker: str, session: Session, start: date, collected_at: datetime,
+                     observations: dict[str, datetime]) -> list[SplitEvent]:
+        params = {"symbols": ticker, "types": "forward_split,reverse_split",
+                  "start": start.isoformat(), "end": session.session_date.isoformat(),
+                  "limit": "1000", "data_quality": "all"}
+        ref = ACTIONS_URL + "?" + urlencode(params)
+        headers = {"APCA-API-KEY-ID": self._api_key, "APCA-API-SECRET-KEY": self._api_secret}
+        seen = set()
+        by_day: dict[date, SplitEvent] = {}
+        with (nullcontext(self._http_client) if self._http_client else httpx.Client(trust_env=False)) as client:
+            for _ in range(MAX_PAGINATION_PAGES):
+                page = self._get_page(client, params, headers, actions=True)
+                for event in parse_split_page(page, ticker, session, collected_at, ref, observations):
+                    if by_day.setdefault(event.ex_date, event) != event:
+                        raise PriceProviderError("Conflicting split history", code="DATA_ERROR")
+                token = page.get("next_page_token")
+                if token is None or token == "":
+                    return sorted(by_day.values(), key=lambda e: e.ex_date)
+                if not isinstance(token, str) or token in seen:
+                    raise PriceProviderError("Invalid split pagination", code="DATA_ERROR")
+                seen.add(token)
+                params["page_token"] = token
+        raise PriceProviderError("Incomplete split history", code="DATA_ERROR")
+
     def fetch_bars(
         self,
         *,
@@ -581,6 +624,14 @@ class AlpacaPriceClient:
                             "Each Alpaca bar entry must be an object",
                             code="DATA_ERROR",
                         )
+                    if self.observed_bars:
+                        bar_time = _parse_iso_datetime(item.get("t"), "bar.t")
+                        key = bar_time.astimezone(NEW_YORK_TZ).date().isoformat()
+                        evidence = self.observed_bars.get(key)
+                        if evidence and item.get("c") == evidence[0] and not (
+                            item.get("updated_at") or item.get("available_at")
+                        ):
+                            item = {**item, "available_at": evidence[1]}
                     daily_bar = _alpaca_bar_to_daily_bar(
                         item,
                         feed=self.feed,
@@ -699,7 +750,7 @@ def load_bars_file(
     elif "collected_at" in payload:
         coll_utc = _parse_iso_datetime(payload["collected_at"], "collected_at")
     else:
-        coll_utc = session.cutoff
+        coll_utc = datetime.now(timezone.utc)
 
     bars: list[DailyBar] = []
 
@@ -749,10 +800,7 @@ def load_bars_file(
                     item["available_at"], f"bars[{idx}].available_at"
                 )
             else:
-                try:
-                    avail_utc = calendar.close_utc(bar_date)
-                except SessionError:
-                    continue
+                avail_utc = None
 
             bar_coll_utc = (
                 _parse_iso_datetime(item["collected_at"], f"bars[{idx}].collected_at")
@@ -770,7 +818,7 @@ def load_bars_file(
                 DailyBar(
                     session_date=bar_date,
                     close=close_float,
-                    available_at=avail_utc,
+                    available_at=avail_utc or bar_coll_utc,
                     collected_at=bar_coll_utc,
                     feed=bar_feed,
                 )
@@ -794,7 +842,7 @@ def load_bars_file(
                     DailyBar(
                         session_date=bar_date,
                         close=close_float,
-                        available_at=calendar.close_utc(bar_date),
+                        available_at=coll_utc,
                         collected_at=coll_utc,
                         feed=feed,
                     )

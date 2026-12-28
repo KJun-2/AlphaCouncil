@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from math import isclose
+
+from pydantic import TypeAdapter
+
+from .providers.actions import normalize_closes_for_splits
 
 from .contracts import METRICS, Fact, MarketSnapshot, Source
 from .metrics import price_metrics
 from .providers.news import NewsResult
 from .providers.prices import PriceSeries
 from .providers.sec import AnnualFundamentals
-from .session import Session
+from .session import Session, is_available
+
+_INPUTS = TypeAdapter(tuple[PriceSeries, AnnualFundamentals])
 
 _PRICE_METRIC_MIN_BARS: dict[str, int] = {
     "sma20": 20,
@@ -158,11 +165,20 @@ def assemble_market_snapshot(
 ) -> MarketSnapshot:
     """Assemble and validate a frozen MarketSnapshot from prices, SEC fundamentals, and news."""
     norm_ticker = ticker.strip().upper()
+    if prices.ticker != norm_ticker or fundamentals.ticker != norm_ticker:
+        raise ValueError("Snapshot ticker mismatch")
+    if (prices.session_dates and prices.session_dates[-1] != session.session_date) or (
+        prices.raw_close is not None and not prices.session_dates
+    ):
+        raise ValueError("Price session mismatch")
+    if fundamentals.fiscal_end and fundamentals.fiscal_end > session.session_date:
+        raise ValueError("Future fiscal period")
     computed = _compute_all_metrics(prices, fundamentals)
 
     raw_price_ids, adjusted_price_ids = _resolve_price_source_ids(prices)
     sec_ids = list(fundamentals.sources.keys())
-    combined_price_sec_ids = list(dict.fromkeys([*raw_price_ids, *sec_ids]))
+    split_sources = {e.resolved_source_id(): e.source for e in fundamentals.applied_splits}
+    combined_price_sec_ids = list(dict.fromkeys([*raw_price_ids, *sec_ids, *split_sources]))
 
     n_bars = len(prices.adjusted_closes[-64:]) if prices.adjusted_closes else 0
     fy_period = (
@@ -232,7 +248,7 @@ def assemble_market_snapshot(
 
     # Merge candidate sources and retain all referenced Source objects
     candidate_sources: dict[str, Source] = {}
-    for source_map in (prices.sources, fundamentals.sources, news.sources):
+    for source_map in (prices.sources, fundamentals.sources, split_sources, news.sources):
         for sid, src in source_map.items():
             existing = candidate_sources.get(sid)
             if existing is not None and existing != src:
@@ -252,7 +268,7 @@ def assemble_market_snapshot(
         if sid in referenced_ids
     }
 
-    return MarketSnapshot(
+    snapshot = MarketSnapshot(
         schema_version="1.0",
         ticker=norm_ticker,
         as_of=session.as_of,
@@ -264,6 +280,8 @@ def assemble_market_snapshot(
         news_status=news.status,
         news=news_items,
     )
+    snapshot._calculation_json = _INPUTS.dump_json((prices, fundamentals)).decode()
+    return snapshot
 
 
 def verify_snapshot_recalculation(
@@ -289,3 +307,43 @@ def verify_snapshot_recalculation(
             raise ValueError(
                 f"Snapshot metric {key!r} mismatch: stored={stored!r}, recomputed={recomputed!r}"
             )
+
+
+def verify_frozen_inputs(snapshot: MarketSnapshot, payload: str) -> None:
+    """Rebuild numerical inputs independently from the saved evidence, without network access."""
+    prices, annual = _INPUTS.validate_json(payload, strict=True)
+    if (snapshot.ticker != prices.ticker or snapshot.ticker != annual.ticker
+            or snapshot.feed != prices.feed):
+        raise ValueError("Inconsistent calculation identity")
+    session = Session(snapshot.as_of, snapshot.session_date, snapshot.cutoff, "archived")
+    if prices.session_dates and prices.session_dates[-1] != snapshot.session_date:
+        raise ValueError("Inconsistent session")
+    if prices.raw_bars:
+        if any(a >= b for a, b in zip(prices.session_dates, prices.session_dates[1:])):
+            raise ValueError("Unordered archived bars")
+        if [b.session_date for b in prices.raw_bars] != prices.session_dates or any(
+            b.feed != prices.feed or not is_available(b.available_at, b.collected_at, session)
+            for b in prices.raw_bars
+        ):
+            raise ValueError("Invalid archived bar")
+        adjusted, _ = normalize_closes_for_splits(prices.raw_bars, prices.splits, session)
+        if prices.raw_close != prices.raw_bars[-1].close:
+            raise ValueError("Inconsistent raw close")
+        if prices.adjusted_closes and adjusted != prices.adjusted_closes:
+            raise ValueError("Inconsistent split adjustment")
+        if not prices.adjusted_closes and not prices.missing_reason:
+            raise ValueError("Unexplained empty adjusted series")
+    if annual.basis_checked:
+        eps, shares = annual.reported_eps, annual.reported_shares
+        for event in annual.applied_splits:
+            if (event.ex_date > session.session_date or event.factor <= 0
+                    or not is_available(event.available_at, event.collected_at, session)):
+                raise ValueError("Invalid archived split")
+            if eps is not None:
+                eps /= event.factor
+            if shares is not None:
+                shares *= event.factor
+        if eps != annual.eps or shares != annual.shares:
+            raise ValueError("Inconsistent fiscal split adjustment")
+        annual = replace(annual, eps=eps, shares=shares)
+    verify_snapshot_recalculation(snapshot, prices=prices, fundamentals=annual)

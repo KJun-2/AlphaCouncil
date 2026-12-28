@@ -400,6 +400,7 @@ class AlpacaClientAndLocalFileTests(unittest.TestCase):
         # Alpaca daily bar timestamp is midnight ET (05:00Z in EST or 04:00Z in EDT).
         return {
             "t": f"{d.isoformat()}T05:00:00Z",
+            "available_at": self.calendar.close_utc(d).isoformat(),
             "o": close,
             "h": close + 1.0,
             "l": close - 1.0,
@@ -655,7 +656,7 @@ class AlpacaClientAndLocalFileTests(unittest.TestCase):
             "feed": "iex",
             "collected_at": "2026-11-27T22:00:00Z",
             "bars": [
-                {"session_date": d.isoformat(), "close": c}
+                {"session_date": d.isoformat(), "close": c, "available_at": self.calendar.close_utc(d).isoformat()}
                 for d, c in zip(self.dates, raw_closes)
             ],
         }

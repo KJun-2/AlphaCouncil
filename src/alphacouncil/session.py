@@ -109,7 +109,7 @@ class StaticTradingCalendar:
 
 
 def default_us_calendar() -> StaticTradingCalendar:
-    """Return the default US equity (Nasdaq/NYSE) calendar for 2025-2026."""
+    """Return the default US equity (Nasdaq/NYSE) calendar for 2025-2029."""
     holidays = {
         # 2025
         date(2025, 1, 1),   # New Year's Day
@@ -134,6 +134,16 @@ def default_us_calendar() -> StaticTradingCalendar:
         date(2026, 9, 7),   # Labor Day
         date(2026, 11, 26), # Thanksgiving Day
         date(2026, 12, 25), # Christmas Day
+        # NYSE Group 2027–2029 holiday and early closing calendar
+        date(2027, 1, 1), date(2027, 1, 18), date(2027, 2, 15), date(2027, 3, 26),
+        date(2027, 5, 31), date(2027, 6, 18), date(2027, 7, 5), date(2027, 9, 6),
+        date(2027, 11, 25), date(2027, 12, 24),
+        date(2028, 1, 17), date(2028, 2, 21), date(2028, 4, 14), date(2028, 5, 29),
+        date(2028, 6, 19), date(2028, 7, 4), date(2028, 9, 4), date(2028, 11, 23),
+        date(2028, 12, 25),
+        date(2029, 1, 1), date(2029, 1, 15), date(2029, 2, 19), date(2029, 3, 30),
+        date(2029, 5, 28), date(2029, 6, 19), date(2029, 7, 4), date(2029, 9, 3),
+        date(2029, 11, 22), date(2029, 12, 25),
     }
     early_closes = {
         # 2025 (13:00 ET)
@@ -143,11 +153,17 @@ def default_us_calendar() -> StaticTradingCalendar:
         # 2026 (13:00 ET)
         date(2026, 11, 27): EARLY_CLOSE_ET,
         date(2026, 12, 24): EARLY_CLOSE_ET,
+        date(2027, 11, 26): EARLY_CLOSE_ET,
+        date(2028, 7, 3): EARLY_CLOSE_ET,
+        date(2028, 11, 24): EARLY_CLOSE_ET,
+        date(2029, 7, 3): EARLY_CLOSE_ET,
+        date(2029, 11, 23): EARLY_CLOSE_ET,
+        date(2029, 12, 24): EARLY_CLOSE_ET,
     }
     return StaticTradingCalendar(
-        version="us-nasdaq-2025-2026-v1",
+        version="us-nasdaq-2025-2029-v2",
         start_date=date(2025, 1, 1),
-        end_date=date(2026, 12, 31),
+        end_date=date(2029, 12, 31),
         holidays=holidays,
         early_closes=early_closes,
         tz=NEW_YORK_TZ,
