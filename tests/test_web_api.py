@@ -1,11 +1,30 @@
 """Offline unit tests for Vercel Python serverless API handlers."""
+import json
 import unittest
 
 from api.analyze import run_demo_analysis
 from api.health import health_payload
+from api.index import dispatch_request
 
 
 class WebApiTests(unittest.TestCase):
+    def test_unified_entrypoint_dispatch(self):
+        code_html, ctype_html, body_html = dispatch_request("GET", "/")
+        self.assertEqual(code_html, 200)
+        self.assertIn("text/html", ctype_html)
+        self.assertIn(b"AlphaCouncil", body_html)
+
+        code_h, _, body_h = dispatch_request("GET", "/api/health")
+        self.assertEqual(code_h, 200)
+        self.assertTrue(json.loads(body_h)["ok"])
+
+        code_a, _, body_a = dispatch_request("POST", "/api/analyze", b'{"case":"ok","rounds":1}')
+        self.assertEqual(code_a, 200)
+        self.assertEqual(len(json.loads(body_a)["state"]["debate"]), 2)
+
+        code_404, _, _ = dispatch_request("GET", "/api/unknown")
+        self.assertEqual(code_404, 404)
+
     def test_health_payload(self):
         payload = health_payload()
         self.assertTrue(payload["ok"])

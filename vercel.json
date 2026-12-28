@@ -2,11 +2,8 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "fluid": true,
   "functions": {
-    "api/*.py": {
+    "api/index.py": {
       "excludeFiles": "{tests/**,runs/**,eval/**,docs/**,tools/**,.venv/**}"
     }
-  },
-  "rewrites": [
-    { "source": "/", "destination": "/index.html" }
-  ]
+  }
 }
