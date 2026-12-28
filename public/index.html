@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AlphaCouncil · 미국 주식 리서치 & 리스크 검증</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --surface: #121a2e;
+      --surface-2: #18233d;
+      --border: #263454;
+      --text: #e6edf7;
+      --muted: #93a4c3;
+      --accent: #5b8cff;
+      --accent-soft: rgba(91, 140, 255, 0.14);
+      --green: #34d399;
+      --green-soft: rgba(52, 211, 153, 0.14);
+      --amber: #fbbf24;
+      --amber-soft: rgba(251, 191, 36, 0.14);
+      --red: #f87171;
+      --red-soft: rgba(248, 113, 113, 0.14);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top right, #162244 0%, var(--bg) 45%);
+      color: var(--text);
+      font-family: var(--sans);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 16px;
+      margin-bottom: 24px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 18px;
+    }
+    .brand h1 {
+      margin: 0 0 6px;
+      font-size: 1.65rem;
+      letter-spacing: -0.02em;
+    }
+    .brand p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+    }
+    .pill.ok { color: var(--green); background: var(--green-soft); border-color: rgba(52,211,153,0.35); }
+    .pill.warn { color: var(--amber); background: var(--amber-soft); border-color: rgba(251,191,36,0.35); }
+    .pill.err { color: var(--red); background: var(--red-soft); border-color: rgba(248,113,113,0.35); }
+    .pill.accent { color: #9ec0ff; background: var(--accent-soft); border-color: rgba(91,140,255,0.4); }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 12px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      margin-bottom: 20px;
+      align-items: end;
+    }
+    @media (max-width: 720px) {
+      .controls { grid-template-columns: 1fr; }
+    }
+    .field label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    select, button {
+      font-family: inherit;
+      font-size: 0.92rem;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      color: var(--text);
+      background: var(--surface-2);
+    }
+    select { width: 100%; }
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+      white-space: nowrap;
+    }
+    button.primary:hover { opacity: 0.92; }
+    button.primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.secondary {
+      cursor: pointer;
+      background: var(--surface-2);
+    }
+    button.secondary:hover { border-color: var(--accent); }
+
+    .banner {
+      background: rgba(91, 140, 255, 0.08);
+      border: 1px solid rgba(91, 140, 255, 0.25);
+      border-radius: 10px;
+      padding: 11px 14px;
+      font-size: 0.85rem;
+      color: #bfd4ff;
+      margin-bottom: 18px;
+    }
+
+    .summary-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .summary-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    .verdict-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .verdict-title h2 {
+      margin: 0;
+      font-size: 1.35rem;
+    }
+    .meta-line {
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: var(--muted);
+    }
+    .rationale {
+      font-size: 1rem;
+      margin: 8px 0 12px;
+    }
+    .failure-box {
+      background: var(--red-soft);
+      border: 1px solid rgba(248, 113, 113, 0.35);
+      border-radius: 10px;
+      padding: 10px 14px;
+      margin-top: 12px;
+      font-size: 0.88rem;
+    }
+    .failure-box strong { color: #fecaca; }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+    .tab {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      padding: 8px 14px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.86rem;
+    }
+    .tab.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .panel {
+      display: none;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+    }
+    .panel.active { display: block; }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+    }
+    @media (max-width: 800px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .card h3 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    ul.claims {
+      margin: 0;
+      padding-left: 18px;
+    }
+    ul.claims li {
+      margin-bottom: 8px;
+      font-size: 0.9rem;
+    }
+    .ev-tag {
+      display: inline-block;
+      font-family: var(--mono);
+      font-size: 0.74rem;
+      padding: 1px 6px;
+      margin-left: 4px;
+      border-radius: 6px;
+      background: rgba(91, 140, 255, 0.18);
+      color: #b7d0ff;
+      border: 1px solid rgba(91, 140, 255, 0.35);
+      cursor: pointer;
+      vertical-align: middle;
+    }
+    .ev-tag:hover { background: rgba(91, 140, 255, 0.34); }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th {
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+    }
+    tr.highlight {
+      background: rgba(91, 140, 255, 0.22);
+      transition: background 0.3s ease;
+    }
+    .num { font-family: var(--mono); text-align: right; white-space: nowrap; }
+    .mono { font-family: var(--mono); font-size: 0.82rem; }
+
+    .debate-turn {
+      border-left: 3px solid var(--accent);
+      background: var(--surface-2);
+      border-radius: 0 10px 10px 0;
+      padding: 12px 16px;
+      margin-bottom: 12px;
+    }
+    .debate-turn.bull { border-left-color: var(--green); }
+    .debate-turn.bear { border-left-color: var(--red); }
+    .debate-head {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+    pre {
+      background: #080d1a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      overflow-x: auto;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      color: #d6e2f5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+    .empty { color: var(--muted); font-size: 0.9rem; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>AlphaCouncil</h1>
+        <p>근거 ID 추적 · 독립 분석가 · 찬반 토론 · 리스크 검증 파이프라인 (Vercel Python Demo)</p>
+      </div>
+      <div id="healthBadge" class="pill">API 상태 확인 중…</div>
+    </header>
+
+    <div class="banner">
+      <strong>웹 데모 안내:</strong> 현재 배포는 Vercel Serverless Python 런타임에서 실제 <code>LangGraph</code> + <code>Pydantic</code> 계약 검증 + <code>metrics.py</code> 결정론적 계산 + <code>report.py</code> 렌더러를 합성 데이터(<code>DEMO</code>)로 실행합니다. 근거 ID 배지(예: <code>close</code>, <code>revenue_yoy</code>)를 클릭하면 <strong>근거 대장</strong>의 해당 지표로 바로 이동합니다.
+    </div>
+
+    <section class="controls">
+      <div class="field">
+        <label for="caseSelect">검증 시나리오 선택</label>
+        <select id="caseSelect">
+          <option value="ok">ok · 정상 완료 (독립 의견 4개 · 찬반 2라운드 · 손실 시나리오 3개)</option>
+          <option value="invalid">invalid · 기술 분석가 JSON 3회 실패 (일부 누락 DEGRADED)</option>
+          <option value="missing">missing · 전기 매출 결측 (분석·토론 0회, 판정 보류)</option>
+          <option value="risk-fail">risk-fail · 위험 평가 실패 (토론 보존, 판정 보류)</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="roundsSelect">토론 라운드</label>
+        <select id="roundsSelect">
+          <option value="2" selected>2 라운드 (4 발언)</option>
+          <option value="1">1 라운드 (2 발언)</option>
+        </select>
+      </div>
+      <button id="runBtn" class="primary">분석 실행</button>
+    </section>
+
+    <section id="summaryCard" class="summary-card" style="display:none;"></section>
+
+    <nav class="tabs" id="tabsBar" style="display:none;">
+      <button class="tab active" data-tab="risk">손실 시나리오</button>
+      <button class="tab" data-tab="opinions">독립 의견</button>
+      <button class="tab" data-tab="debate">반론과 재반박</button>
+      <button class="tab" data-tab="evidence">근거 대장</button>
+      <button class="tab" data-tab="raw">Markdown & JSON</button>
+    </nav>
+
+    <section id="panel-risk" class="panel active"></section>
+    <section id="panel-opinions" class="panel"></section>
+    <section id="panel-debate" class="panel"></section>
+    <section id="panel-evidence" class="panel"></section>
+    <section id="panel-raw" class="panel"></section>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let currentData = null;
+
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function fmtFact(fact) {
+      if (fact.value === null || fact.value === undefined) {
+        return `데이터 없음 (${fact.missing_reason || "결측"})`;
+      }
+      if (fact.unit === "ratio") return `${(fact.value * 100).toFixed(2)}%`;
+      const num = Number(fact.value).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const unitMap = { USD: " USD", multiple: "배", point: "점" };
+      return num + (unitMap[fact.unit] || "");
+    }
+
+    function renderEvTags(ids) {
+      if (!ids || !ids.length) return "";
+      return ids.map((id) => `<span class="ev-tag" data-ev="${esc(id)}">${esc(id)}</span>`).join("");
+    }
+
+    function statusClass(status) {
+      if (status === "COMPLETED") return "ok";
+      if (status === "DEGRADED") return "warn";
+      return "err";
+    }
+
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === tabName));
+      document.querySelectorAll(".panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${tabName}`));
+    }
+
+    function jumpToEvidence(evId) {
+      switchTab("evidence");
+      document.querySelectorAll("tr.highlight").forEach((el) => el.classList.remove("highlight"));
+      const row = document.getElementById(`ev-row-${evId}`);
+      if (row) {
+        row.classList.add("highlight");
+        row.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    }
+
+    function renderAll(data) {
+      currentData = data;
+      const st = data.state;
+      const snap = st.snapshot;
+      const risk = st.risk;
+      const statusLabel = data.meta.status_labels[st.status] || st.status;
+      const roleNames = data.meta.role_names || {};
+
+      $("summaryCard").style.display = "block";
+      $("tabsBar").style.display = "flex";
+
+      const failuresHtml = Object.keys(st.failures || {}).length
+        ? `<div class="failure-box">${Object.entries(st.failures)
+            .map(([r, reason]) => `<div><strong>${esc(roleNames[r] || r)}</strong> · ${esc(reason)}</div>`)
+            .join("")}</div>`
+        : "";
+
+      $("summaryCard").innerHTML = `
+        <div class="summary-top">
+          <div class="verdict-title">
+            <h2>${esc(snap.ticker)} · ${esc(risk.verdict || "판정 보류 (NO_VERDICT)")}</h2>
+            <span class="pill ${statusClass(st.status)}">${esc(statusLabel)} (${esc(st.status)})</span>
+            <span class="pill accent">feed: ${esc(snap.feed)}</span>
+            ${risk.verdict ? `<span class="pill">자기평가 신뢰도 ${Number(risk.confidence).toFixed(2)}</span>` : ""}
+          </div>
+          <div class="meta-line">run_id: ${esc(data.run_id.slice(0, 12))} · ${esc(data.elapsed_ms)}ms</div>
+        </div>
+        <div class="meta-line">요청일 ${esc(snap.as_of)} · 거래 세션 ${esc(snap.session_date)} · 기준 시각 ${esc(snap.cutoff)}</div>
+        <p class="rationale">${esc(risk.rationale.text)} ${renderEvTags(risk.rationale.evidence_ids)}</p>
+        ${failuresHtml}
+      `;
+
+      // Risk scenarios
+      if (risk.scenarios && risk.scenarios.length) {
+        $("panel-risk").innerHTML = `
+          <table>
+            <thead><tr><th>손실 가능성</th><th>다시 검토할 신호</th><th>근거</th></tr></thead>
+            <tbody>
+              ${risk.scenarios.map((s) => `
+                <tr>
+                  <td>${esc(s.loss)}</td>
+                  <td>${esc(s.signal)}</td>
+                  <td>${renderEvTags(s.evidence_ids)}</td>
+                </tr>`).join("")}
+            </tbody>
+          </table>`;
+      } else {
+        $("panel-risk").innerHTML = `<p class="empty">판정 보류 상태이므로 손실 시나리오를 발행하지 않았습니다.</p>`;
+      }
+
+      // Opinions
+      const opEntries = Object.entries(st.opinions || {});
+      if (opEntries.length) {
+        $("panel-opinions").innerHTML = `<div class="grid-2">${opEntries.map(([role, op]) => `
+          <div class="card">
+            <h3>
+              <span>${esc(roleNames[role] || role)}</span>
+              <span class="pill ${op.stance === "BULLISH" ? "ok" : op.stance === "BEARISH" ? "err" : "warn"}">${esc(op.stance)} · ${Number(op.confidence).toFixed(2)}</span>
+            </h3>
+            <ul class="claims">
+              ${(op.key_points || []).map((c) => `<li>${esc(c.text)} ${renderEvTags(c.evidence_ids)}</li>`).join("")}
+              ${(op.risk_factors || []).map((c) => `<li><em>[리스크]</em> ${esc(c.text)} ${renderEvTags(c.evidence_ids)}</li>`).join("")}
+            </ul>
+          </div>`).join("")}</div>`;
+      } else {
+        $("panel-opinions").innerHTML = `<p class="empty">필수 근거 결측으로 독립 분석을 시작하지 않았습니다.</p>`;
+      }
+
+      // Debate
+      if (st.debate && st.debate.length) {
+        $("panel-debate").innerHTML = st.debate.map((t) => `
+          <div class="debate-turn ${esc(t.side)}">
+            <div class="debate-head">
+              <span class="pill ${t.side === "bull" ? "ok" : "err"}">${esc(t.side.toUpperCase())}-${esc(t.round)}</span>
+              <span class="mono">→ reply_to: ${esc(t.reply_to)}</span>
+            </div>
+            <div>${esc(t.argument.text)} ${renderEvTags(t.argument.evidence_ids)}</div>
+          </div>`).join("");
+      } else {
+        $("panel-debate").innerHTML = `<p class="empty">진행된 토론 발언이 없습니다.</p>`;
+      }
+
+      // Evidence ledger
+      const metricsMeta = data.meta.metrics || {};
+      const factsRows = Object.entries(snap.facts).map(([k, f]) => `
+        <tr id="ev-row-${esc(k)}">
+          <td class="mono">${esc(k)}</td>
+          <td>${esc((metricsMeta[k] && metricsMeta[k].label) || k)}</td>
+          <td class="num">${esc(fmtFact(f))}</td>
+          <td>${esc(f.period)}</td>
+          <td class="mono">${esc(f.formula)}</td>
+          <td class="mono">${(f.source_ids || []).map((s) => `<code>${esc(s)}</code>`).join(" ")}</td>
+        </tr>`).join("");
+
+      const newsRows = (snap.news || []).map((n) => `
+        <tr id="ev-row-${esc(n.id)}">
+          <td class="mono">${esc(n.id)}</td>
+          <td colspan="4"><strong>${esc(n.headline)}</strong><br/><span class="empty">${esc(n.summary)}</span></td>
+          <td class="mono"><code>${esc(n.source_id)}</code></td>
+        </tr>`).join("");
+
+      const srcList = Object.entries(snap.sources).map(([id, s]) =>
+        `<li><code>${esc(id)}</code> · ${esc(s.provider)} · <code>${esc(s.ref)}</code> · 공개 ${esc(s.available_at)} · 수집 ${esc(s.collected_at)}</li>`
+      ).join("");
+
+      $("panel-evidence").innerHTML = `
+        <table>
+          <thead><tr><th>ID</th><th>항목</th><th class="num">값</th><th>기간</th><th>수식</th><th>출처</th></tr></thead>
+          <tbody>${factsRows}${newsRows}</tbody>
+        </table>
+        <h3 style="margin-top:20px;font-size:0.95rem;">원자료 출처 (news_status: ${esc(snap.news_status)})</h3>
+        <ul class="claims mono">${srcList}</ul>
+      `;
+
+      // Raw markdown & JSON
+      $("panel-raw").innerHTML = `
+        <div class="toolbar">
+          <strong>렌더링된 Markdown 보고서 (v${esc(data.renderer_version)})</strong>
+          <button class="secondary" id="copyMdBtn">Markdown 복사</button>
+        </div>
+        <pre>${esc(data.report_md)}</pre>
+        <div class="toolbar" style="margin-top:18px;">
+          <strong>검증된 AgentState JSON</strong>
+          <span class="mono">attempts: ${esc(JSON.stringify(data.attempts))}</span>
+        </div>
+        <pre>${esc(JSON.stringify(st, null, 2))}</pre>
+      `;
+
+      $("copyMdBtn").onclick = () => navigator.clipboard && navigator.clipboard.writeText(data.report_md);
+      document.querySelectorAll(".ev-tag").forEach((el) => {
+        el.onclick = () => jumpToEvidence(el.dataset.ev);
+      });
+    }
+
+    async function loadHealth() {
+      try {
+        const res = await fetch("/api/health");
+        const data = await res.json();
+        $("healthBadge").className = "pill ok";
+        $("healthBadge").textContent = `Python ${data.python} · Schema v${data.schema_version}`;
+      } catch (e) {
+        $("healthBadge").className = "pill err";
+        $("healthBadge").textContent = "API 연결 실패";
+      }
+    }
+
+    async function runAnalysis() {
+      const btn = $("runBtn");
+      btn.disabled = true;
+      btn.textContent = "실행 중…";
+      try {
+        const res = await fetch("/api/analyze", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            case: $("caseSelect").value,
+            rounds: Number($("roundsSelect").value),
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          alert(data.message || "분석 요청 실패");
+          return;
+        }
+        renderAll(data);
+      } catch (e) {
+        alert("API 호출 중 오류가 발생했습니다.");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "분석 실행";
+      }
+    }
+
+    document.querySelectorAll(".tab").forEach((t) => {
+      t.onclick = () => switchTab(t.dataset.tab);
+    });
+    $("runBtn").onclick = runAnalysis;
+
+    loadHealth();
+    runAnalysis();
+  </script>
+</body>
+</html>

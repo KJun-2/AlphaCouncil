@@ -1,0 +1,47 @@
+common_prompt = "prompts/common.md"
+
+# Built-in roles for AlphaCouncil.
+# Optional `model = "<model_name>"` may be set on any role to override the default model.
+# Custom extra analyst roles may be added under `[roles.<custom_id>]` with `kind = "analyst"`.
+
+[roles.fundamental]
+kind = "analyst"
+prompt = "prompts/fundamental.md"
+enabled = true
+max_tokens = 800
+
+[roles.technical]
+kind = "analyst"
+prompt = "prompts/technical.md"
+enabled = true
+max_tokens = 800
+
+[roles.value]
+kind = "analyst"
+prompt = "prompts/value.md"
+enabled = true
+max_tokens = 800
+
+[roles.skeptic]
+kind = "analyst"
+prompt = "prompts/skeptic.md"
+enabled = true
+max_tokens = 800
+
+[roles.bull]
+kind = "debate"
+prompt = "prompts/bull.md"
+enabled = true
+max_tokens = 800
+
+[roles.bear]
+kind = "debate"
+prompt = "prompts/bear.md"
+enabled = true
+max_tokens = 800
+
+[roles.risk]
+kind = "risk"
+prompt = "prompts/risk.md"
+enabled = true
+max_tokens = 1200

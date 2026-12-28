@@ -1,0 +1,488 @@
+{
+  "$defs": {
+    "AgentOpinion": {
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Role",
+          "type": "string"
+        },
+        "stance": {
+          "enum": [
+            "BULLISH",
+            "BEARISH",
+            "NEUTRAL"
+          ],
+          "title": "Stance",
+          "type": "string"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "key_points": {
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "maxItems": 3,
+          "title": "Key Points",
+          "type": "array"
+        },
+        "risk_factors": {
+          "items": {
+            "$ref": "#/$defs/Claim"
+          },
+          "maxItems": 3,
+          "title": "Risk Factors",
+          "type": "array"
+        }
+      },
+      "required": [
+        "role",
+        "stance",
+        "confidence",
+        "key_points",
+        "risk_factors"
+      ],
+      "title": "AgentOpinion",
+      "type": "object"
+    },
+    "Claim": {
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Text",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+            "type": "string"
+          },
+          "maxItems": 5,
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "text",
+        "evidence_ids"
+      ],
+      "title": "Claim",
+      "type": "object"
+    },
+    "DebateTurn": {
+      "additionalProperties": false,
+      "properties": {
+        "side": {
+          "enum": [
+            "bull",
+            "bear"
+          ],
+          "title": "Side",
+          "type": "string"
+        },
+        "round": {
+          "maximum": 2,
+          "minimum": 1,
+          "title": "Round",
+          "type": "integer"
+        },
+        "reply_to": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Reply To",
+          "type": "string"
+        },
+        "argument": {
+          "$ref": "#/$defs/Claim"
+        }
+      },
+      "required": [
+        "side",
+        "round",
+        "reply_to",
+        "argument"
+      ],
+      "title": "DebateTurn",
+      "type": "object"
+    },
+    "Fact": {
+      "additionalProperties": false,
+      "properties": {
+        "value": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Value"
+        },
+        "unit": {
+          "enum": [
+            "USD",
+            "ratio",
+            "multiple",
+            "point"
+          ],
+          "title": "Unit",
+          "type": "string"
+        },
+        "period": {
+          "minLength": 1,
+          "title": "Period",
+          "type": "string"
+        },
+        "source_ids": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+            "type": "string"
+          },
+          "title": "Source Ids",
+          "type": "array"
+        },
+        "formula": {
+          "minLength": 1,
+          "title": "Formula",
+          "type": "string"
+        },
+        "missing_reason": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Missing Reason"
+        }
+      },
+      "required": [
+        "value",
+        "unit",
+        "period",
+        "source_ids",
+        "formula"
+      ],
+      "title": "Fact",
+      "type": "object"
+    },
+    "MarketSnapshot": {
+      "additionalProperties": false,
+      "properties": {
+        "schema_version": {
+          "const": "1.0",
+          "title": "Schema Version",
+          "type": "string"
+        },
+        "ticker": {
+          "pattern": "^[A-Z][A-Z0-9.-]{0,9}$",
+          "title": "Ticker",
+          "type": "string"
+        },
+        "as_of": {
+          "format": "date",
+          "title": "As Of",
+          "type": "string"
+        },
+        "session_date": {
+          "format": "date",
+          "title": "Session Date",
+          "type": "string"
+        },
+        "cutoff": {
+          "format": "date-time",
+          "title": "Cutoff",
+          "type": "string"
+        },
+        "feed": {
+          "enum": [
+            "synthetic",
+            "iex",
+            "sip"
+          ],
+          "title": "Feed",
+          "type": "string"
+        },
+        "sources": {
+          "patternProperties": {
+            "^[a-z][a-z0-9_-]{0,47}$": {
+              "$ref": "#/$defs/Source"
+            }
+          },
+          "title": "Sources",
+          "type": "object"
+        },
+        "facts": {
+          "patternProperties": {
+            "^[a-z][a-z0-9_-]{0,47}$": {
+              "$ref": "#/$defs/Fact"
+            }
+          },
+          "title": "Facts",
+          "type": "object"
+        },
+        "news_status": {
+          "enum": [
+            "OK",
+            "EMPTY",
+            "UNAVAILABLE"
+          ],
+          "title": "News Status",
+          "type": "string"
+        },
+        "news": {
+          "items": {
+            "$ref": "#/$defs/NewsItem"
+          },
+          "maxItems": 5,
+          "title": "News",
+          "type": "array"
+        }
+      },
+      "required": [
+        "schema_version",
+        "ticker",
+        "as_of",
+        "session_date",
+        "cutoff",
+        "feed",
+        "sources",
+        "facts",
+        "news_status",
+        "news"
+      ],
+      "title": "MarketSnapshot",
+      "type": "object"
+    },
+    "NewsItem": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Id",
+          "type": "string"
+        },
+        "headline": {
+          "maxLength": 180,
+          "minLength": 1,
+          "title": "Headline",
+          "type": "string"
+        },
+        "summary": {
+          "maxLength": 300,
+          "title": "Summary",
+          "type": "string"
+        },
+        "source_id": {
+          "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+          "title": "Source Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "headline",
+        "summary",
+        "source_id"
+      ],
+      "title": "NewsItem",
+      "type": "object"
+    },
+    "RiskAssessment": {
+      "additionalProperties": false,
+      "properties": {
+        "verdict": {
+          "anyOf": [
+            {
+              "enum": [
+                "BUY",
+                "HOLD",
+                "AVOID"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "title": "Verdict"
+        },
+        "confidence": {
+          "maximum": 1,
+          "minimum": 0,
+          "title": "Confidence",
+          "type": "number"
+        },
+        "rationale": {
+          "$ref": "#/$defs/Claim"
+        },
+        "scenarios": {
+          "items": {
+            "$ref": "#/$defs/Scenario"
+          },
+          "maxItems": 3,
+          "title": "Scenarios",
+          "type": "array"
+        }
+      },
+      "required": [
+        "verdict",
+        "confidence",
+        "rationale",
+        "scenarios"
+      ],
+      "title": "RiskAssessment",
+      "type": "object"
+    },
+    "Scenario": {
+      "additionalProperties": false,
+      "properties": {
+        "loss": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Loss",
+          "type": "string"
+        },
+        "signal": {
+          "maxLength": 240,
+          "minLength": 1,
+          "title": "Signal",
+          "type": "string"
+        },
+        "evidence_ids": {
+          "items": {
+            "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+            "type": "string"
+          },
+          "maxItems": 5,
+          "minItems": 1,
+          "title": "Evidence Ids",
+          "type": "array"
+        }
+      },
+      "required": [
+        "loss",
+        "signal",
+        "evidence_ids"
+      ],
+      "title": "Scenario",
+      "type": "object"
+    },
+    "Source": {
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "minLength": 1,
+          "title": "Provider",
+          "type": "string"
+        },
+        "ref": {
+          "minLength": 1,
+          "title": "Ref",
+          "type": "string"
+        },
+        "available_at": {
+          "format": "date-time",
+          "title": "Available At",
+          "type": "string"
+        },
+        "collected_at": {
+          "format": "date-time",
+          "title": "Collected At",
+          "type": "string"
+        }
+      },
+      "required": [
+        "provider",
+        "ref",
+        "available_at",
+        "collected_at"
+      ],
+      "title": "Source",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "run_id": {
+      "minLength": 1,
+      "title": "Run Id",
+      "type": "string"
+    },
+    "snapshot": {
+      "$ref": "#/$defs/MarketSnapshot"
+    },
+    "max_rounds": {
+      "maximum": 2,
+      "minimum": 1,
+      "title": "Max Rounds",
+      "type": "integer"
+    },
+    "opinions": {
+      "patternProperties": {
+        "^[a-z][a-z0-9_-]{0,47}$": {
+          "$ref": "#/$defs/AgentOpinion"
+        }
+      },
+      "title": "Opinions",
+      "type": "object"
+    },
+    "failures": {
+      "patternProperties": {
+        "^[a-z][a-z0-9_-]{0,47}$": {
+          "type": "string"
+        }
+      },
+      "title": "Failures",
+      "type": "object"
+    },
+    "debate_round": {
+      "maximum": 2,
+      "minimum": 0,
+      "title": "Debate Round",
+      "type": "integer"
+    },
+    "debate": {
+      "items": {
+        "$ref": "#/$defs/DebateTurn"
+      },
+      "title": "Debate",
+      "type": "array"
+    },
+    "risk": {
+      "$ref": "#/$defs/RiskAssessment"
+    },
+    "status": {
+      "enum": [
+        "COMPLETED",
+        "DEGRADED",
+        "INSUFFICIENT_EVIDENCE"
+      ],
+      "title": "Status",
+      "type": "string"
+    }
+  },
+  "required": [
+    "run_id",
+    "snapshot",
+    "max_rounds",
+    "opinions",
+    "failures",
+    "debate_round",
+    "debate",
+    "risk",
+    "status"
+  ],
+  "title": "AgentState",
+  "type": "object"
+}

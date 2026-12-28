@@ -1,0 +1,324 @@
+{
+  "run_id": "f86e73c531a74a8d8b7877c8d1f4210e",
+  "snapshot": {
+    "schema_version": "1.0",
+    "ticker": "DEMO",
+    "as_of": "2025-01-31",
+    "session_date": "2025-01-31",
+    "cutoff": "2025-01-31T21:00:00Z",
+    "feed": "synthetic",
+    "sources": {
+      "px": {
+        "provider": "가상 자료",
+        "ref": "examples/input.json#/closes",
+        "available_at": "2025-01-31T21:00:00Z",
+        "collected_at": "2025-02-01T02:00:00Z"
+      },
+      "fy": {
+        "provider": "가상 자료",
+        "ref": "examples/input.json#/annual",
+        "available_at": "2025-01-24T14:00:00Z",
+        "collected_at": "2025-02-01T02:00:00Z"
+      },
+      "news": {
+        "provider": "가상 자료",
+        "ref": "examples/input.json#/headline",
+        "available_at": "2025-01-30T17:00:00Z",
+        "collected_at": "2025-02-01T02:00:00Z"
+      }
+    },
+    "facts": {
+      "close": {
+        "value": 118.87,
+        "unit": "USD",
+        "period": "2025-01-31",
+        "source_ids": [
+          "px"
+        ],
+        "formula": "close@1",
+        "missing_reason": null
+      },
+      "sma20": {
+        "value": 112.1655,
+        "unit": "USD",
+        "period": "2025-01-31",
+        "source_ids": [
+          "px"
+        ],
+        "formula": "sma20@1",
+        "missing_reason": null
+      },
+      "sma60": {
+        "value": 105.82916666666667,
+        "unit": "USD",
+        "period": "2025-01-31",
+        "source_ids": [
+          "px"
+        ],
+        "formula": "sma60@1",
+        "missing_reason": null
+      },
+      "rsi14": {
+        "value": 83.47470062646418,
+        "unit": "point",
+        "period": "2025-01-31",
+        "source_ids": [
+          "px"
+        ],
+        "formula": "rsi14@1",
+        "missing_reason": null
+      },
+      "return63": {
+        "value": 0.2318134715025908,
+        "unit": "ratio",
+        "period": "2025-01-31",
+        "source_ids": [
+          "px"
+        ],
+        "formula": "return63@1",
+        "missing_reason": null
+      },
+      "vol63": {
+        "value": 0.13166147536564154,
+        "unit": "ratio",
+        "period": "2025-01-31",
+        "source_ids": [
+          "px"
+        ],
+        "formula": "vol63@1",
+        "missing_reason": null
+      },
+      "mdd63": {
+        "value": -0.048948577487188616,
+        "unit": "ratio",
+        "period": "2025-01-31",
+        "source_ids": [
+          "px"
+        ],
+        "formula": "mdd63@1",
+        "missing_reason": null
+      },
+      "per_fy": {
+        "value": 29.7175,
+        "unit": "multiple",
+        "period": "FY2024",
+        "source_ids": [
+          "px",
+          "fy"
+        ],
+        "formula": "per_fy@1",
+        "missing_reason": null
+      },
+      "pbr_fy": {
+        "value": 2.97175,
+        "unit": "multiple",
+        "period": "FY2024",
+        "source_ids": [
+          "px",
+          "fy"
+        ],
+        "formula": "pbr_fy@1",
+        "missing_reason": null
+      },
+      "revenue_yoy": {
+        "value": 0.10000000000000009,
+        "unit": "ratio",
+        "period": "FY2024",
+        "source_ids": [
+          "fy"
+        ],
+        "formula": "revenue_yoy@1",
+        "missing_reason": null
+      }
+    },
+    "news_status": "OK",
+    "news": [
+      {
+        "id": "n1",
+        "headline": "가상 기업이 다음 분기 설비 증설 일정을 재검토한다",
+        "summary": "검토 결과와 비용은 아직 공개되지 않았다.",
+        "source_id": "news"
+      }
+    ]
+  },
+  "max_rounds": 2,
+  "opinions": {
+    "fundamental": {
+      "role": "fundamental",
+      "stance": "BULLISH",
+      "confidence": 0.7,
+      "key_points": [
+        {
+          "text": "전년보다 연 매출이 늘었다.",
+          "evidence_ids": [
+            "revenue_yoy"
+          ]
+        }
+      ],
+      "risk_factors": [
+        {
+          "text": "증설 비용의 영향은 아직 알 수 없다.",
+          "evidence_ids": [
+            "n1"
+          ]
+        }
+      ]
+    },
+    "technical": {
+      "role": "technical",
+      "stance": "BULLISH",
+      "confidence": 0.65,
+      "key_points": [
+        {
+          "text": "종가가 두 이동평균을 웃돈다.",
+          "evidence_ids": [
+            "close",
+            "sma20",
+            "sma60"
+          ]
+        }
+      ],
+      "risk_factors": [
+        {
+          "text": "상승 구간에도 고점에서 밀린 적이 있다.",
+          "evidence_ids": [
+            "mdd63"
+          ]
+        }
+      ]
+    },
+    "value": {
+      "role": "value",
+      "stance": "NEUTRAL",
+      "confidence": 0.55,
+      "key_points": [
+        {
+          "text": "이익과 순자산 대비 가격만으로 안전마진을 확정하기 어렵다.",
+          "evidence_ids": [
+            "per_fy",
+            "pbr_fy"
+          ]
+        }
+      ],
+      "risk_factors": [
+        {
+          "text": "실적 기대가 낮아지면 현재 배수가 부담이 될 수 있다.",
+          "evidence_ids": [
+            "per_fy"
+          ]
+        }
+      ]
+    },
+    "skeptic": {
+      "role": "skeptic",
+      "stance": "BEARISH",
+      "confidence": 0.6,
+      "key_points": [
+        {
+          "text": "증설 일정 재검토로 향후 공급 능력이 불확실하다.",
+          "evidence_ids": [
+            "n1"
+          ]
+        }
+      ],
+      "risk_factors": [
+        {
+          "text": "직전 연도의 성장이 이어진다는 보장은 없다.",
+          "evidence_ids": [
+            "revenue_yoy"
+          ]
+        }
+      ]
+    }
+  },
+  "failures": {},
+  "debate_round": 2,
+  "debate": [
+    {
+      "side": "bull",
+      "round": 1,
+      "reply_to": "skeptic",
+      "argument": {
+        "text": "일정 재검토가 이미 확인된 매출 성장을 무효화하지는 않는다.",
+        "evidence_ids": [
+          "n1",
+          "revenue_yoy"
+        ]
+      }
+    },
+    {
+      "side": "bear",
+      "round": 1,
+      "reply_to": "bull-1",
+      "argument": {
+        "text": "지난 매출은 증설 지연에 따른 앞으로의 공급 제약을 설명하지 못한다.",
+        "evidence_ids": [
+          "revenue_yoy",
+          "n1"
+        ]
+      }
+    },
+    {
+      "side": "bull",
+      "round": 2,
+      "reply_to": "bear-1",
+      "argument": {
+        "text": "일정은 아직 검토 중이므로 공급 제약이 확정됐다고 보기 어렵다.",
+        "evidence_ids": [
+          "n1"
+        ]
+      }
+    },
+    {
+      "side": "bear",
+      "round": 2,
+      "reply_to": "bull-2",
+      "argument": {
+        "text": "지연이 확정되지 않았어도 이익 대비 가격을 뒷받침할 추가 근거가 필요하다.",
+        "evidence_ids": [
+          "n1",
+          "per_fy"
+        ]
+      }
+    }
+  ],
+  "risk": {
+    "verdict": "HOLD",
+    "confidence": 0.58,
+    "rationale": {
+      "text": "매출은 늘었지만 증설 일정과 수익성에 대한 의문이 남아 추가 확인이 필요하다.",
+      "evidence_ids": [
+        "revenue_yoy",
+        "n1",
+        "per_fy"
+      ]
+    },
+    "scenarios": [
+      {
+        "loss": "증설 지연으로 공급이 부족해지면 매출이 둔화할 수 있다.",
+        "signal": "후속 공시에서 증설 연기를 확정한다.",
+        "evidence_ids": [
+          "n1",
+          "revenue_yoy"
+        ]
+      },
+      {
+        "loss": "이익이 감소하면 현재 주가를 지지하던 기대가 약해질 수 있다.",
+        "signal": "다음 연간 공시에서 희석 주당순이익이 전년보다 낮아진다.",
+        "evidence_ids": [
+          "per_fy"
+        ]
+      },
+      {
+        "loss": "상승 추세가 꺾이면 고점 대비 손실이 커질 수 있다.",
+        "signal": "다음 거래일 종가가 단기 이동평균 아래로 내려간다.",
+        "evidence_ids": [
+          "close",
+          "sma20",
+          "mdd63"
+        ]
+      }
+    ]
+  },
+  "status": "COMPLETED"
+}
